@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -9,27 +10,171 @@
 body{margin:0;background:#080b10;color:white;font-family:Arial,sans-serif}
 header{padding:22px;background:#101720;font-size:22px;font-weight:bold}
 header span{color:#25d366}
-main{padding:20px}
+main{padding:20px;max-width:700px;margin:auto}
 .subtitle{color:#929ba8}
-.contact{display:flex;align-items:center;gap:14px;padding:17px 0;border-bottom:1px solid #202936}
-.avatar{width:48px;height:48px;border-radius:50%;background:#173c32;display:grid;place-items:center;color:#25d366;font-weight:bold}
-.info{flex:1}
-.info p{margin:6px 0;color:#929ba8;font-size:13px}
-button{background:#25d366;color:#07130c;border:0;padding:13px 18px;border-radius:25px;font-weight:bold}
+button{background:#25d366;color:#07130c;border:0;padding:13px 18px;border-radius:25px;font-weight:bold;cursor:pointer}
+.contact{display:flex;align-items:center;gap:14px;padding:17px 0;border-bottom:1px solid #202936;cursor:pointer}
+.avatar{width:48px;height:48px;flex-shrink:0;border-radius:50%;background:#173c32;display:grid;place-items:center;color:#25d366;font-weight:bold}
+.info{flex:1;min-width:0}
+.info p{margin:6px 0;color:#929ba8;font-size:13px;overflow:hidden;text-overflow:ellipsis}
+#chatView{display:none}
+.chatHead{display:flex;align-items:center;gap:12px;padding:15px 0;border-bottom:1px solid #202936}
+#messages{min-height:45vh;padding:18px 0;display:flex;flex-direction:column;gap:10px}
+.bubble{max-width:82%;padding:12px;border-radius:15px;background:#202936;overflow-wrap:anywhere}
+.mine{background:#145c3d;align-self:flex-end}
+.bubble small{display:block;font-size:10px;margin-top:6px;text-align:right}
+.composer{display:flex;gap:8px;padding:12px 0}
+input{flex:1;min-width:0;padding:13px;border:1px solid #303b49;border-radius:25px;background:#141c26;color:white;font-size:16px}
+.secondary{background:#303b49;color:white}
+.note{color:#929ba8;font-size:12px;line-height:1.5}
+.empty{padding:35px 5px;color:#929ba8}
 </style>
 </head>
 <body>
 <header>My Private <span>Messenger</span></header>
 <main>
+<section id="listView">
 <h2>Chats</h2>
 <p class="subtitle">Your private messaging space.</p>
-<div class="contact">
+<div class="contact" id="newChat">
 <div class="avatar">+</div>
 <div class="info">
 <strong>New conversation</strong>
 <p>Start chatting with a contact</p>
 </div>
 </div>
+<div id="contacts"></div>
+<p class="note">Prototype: chats are saved on this device only. Real messaging between users requires a secure backend.</p>
+</section>
+
+<section id="chatView">
+<div class="chatHead">
+<button class="secondary" id="back">← Back</button>
+<div class="avatar" id="chatAvatar">?</div>
+<div class="info"><strong id="chatName"></strong><p class="subtitle">Conversation</p></div>
+</div>
+<div id="messages"></div>
+<form class="composer" id="messageForm">
+<input id="messageInput" placeholder="Type a message..." autocomplete="off">
+<button type="submit">Send</button>
+</form>
+</section>
 </main>
+
+<script>
+const KEY="privateMessengerChats";
+let chats=[];
+let active=null;
+
+try{
+ chats=JSON.parse(localStorage.getItem(KEY)||"[]");
+ if(!Array.isArray(chats))chats=[];
+}catch(e){chats=[];}
+
+function save(){
+ try{localStorage.setItem(KEY,JSON.stringify(chats));}
+ catch(e){alert("Could not save messages in this browser.");}
+}
+
+function renderChats(){
+ const root=document.getElementById("contacts");
+ root.innerHTML="";
+ if(!chats.length){
+  root.innerHTML='<div class="empty">No chats yet. Tap New conversation to begin.</div>';
+  return;
+ }
+ chats.forEach(chat=>{
+  const row=document.createElement("div");
+  row.className="contact";
+  const avatar=document.createElement("div");
+  avatar.className="avatar";
+  avatar.textContent=chat.name[0].toUpperCase();
+  const info=document.createElement("div");
+  info.className="info";
+  const name=document.createElement("strong");
+  name.textContent=chat.name;
+  const preview=document.createElement("p");
+  preview.textContent=chat.messages.length?
+   chat.messages[chat.messages.length-1].text:"Tap to open chat";
+  info.append(name,preview);
+  row.append(avatar,info);
+  row.onclick=()=>openChat(chat.id);
+  root.append(row);
+ });
+}
+
+function openChat(id){
+ active=id;
+ const chat=chats.find(c=>c.id===id);
+ if(!chat)return;
+ document.getElementById("listView").style.display="none";
+ document.getElementById("chatView").style.display="block";
+ document.getElementById("chatName").textContent=chat.name;
+ document.getElementById("chatAvatar").textContent=chat.name[0].toUpperCase();
+ renderMessages();
+}
+
+function renderMessages(){
+ const root=document.getElementById("messages");
+ root.innerHTML="";
+ const chat=chats.find(c=>c.id===active);
+ if(!chat)return;
+ chat.messages.forEach(msg=>{
+  const bubble=document.createElement("div");
+  bubble.className="bubble"+(msg.mine?" mine":"");
+  const content=document.createElement("div");
+  content.textContent=msg.text;
+  const time=document.createElement("small");
+  time.textContent=new Date(msg.time).toLocaleString();
+  bubble.append(content,time);
+  root.append(bubble);
+ });
+ root.scrollTop=root.scrollHeight;
+}
+
+document.getElementById("newChat").onclick=()=>{
+ const name=prompt("Enter your contact's name:");
+ if(name===null)return;
+ if(!name.trim()){
+  alert("Please enter a contact name.");
+  return;
+ }
+ const chat={
+  id:Date.now().toString()+Math.random().toString(16).slice(2),
+  name:name.trim(),
+  messages:[]
+ };
+ chats.unshift(chat);
+ save();
+ renderChats();
+ openChat(chat.id);
+};
+
+document.getElementById("back").onclick=()=>{
+ document.getElementById("chatView").style.display="none";
+ document.getElementById("listView").style.display="block";
+ active=null;
+ renderChats();
+};
+
+document.getElementById("messageForm").onsubmit=e=>{
+ e.preventDefault();
+ const input=document.getElementById("messageInput");
+ const text=input.value.trim();
+ if(!text||!active)return;
+ const chat=chats.find(c=>c.id===active);
+ chat.messages.push({
+  text:text,
+  mine:true,
+  time:Date.now()
+ });
+ input.value="";
+ save();
+ renderMessages();
+ renderChats();
+};
+
+renderChats();
+</script>
 </body>
 </html>
